@@ -226,7 +226,7 @@ async def ordinary_result(update, context, number):
     await update.message.reply_text(
         "حالا نیتت رو بگو 🫂\n"
         "مثلاً: کراش، رابطه فعلی، رابطه کات‌شده، "
-        "احساسات طرف مقابل یا هر چیزی که توی ذهنته."
+        "احساسات طرف مقابل یا هر چیزی که توی ذهنت هست."
     )
 
 
@@ -417,6 +417,117 @@ async def tarot_start(update, context):
     )
 
 
+# ---------------- TAROT SUMMARY ----------------
+
+def make_tarot_summary(cards, count, intent):
+    names = [card["name"] for card in cards]
+
+    def describe(card):
+        meaning = card["meaning"]
+
+        if card["reversed"]:
+            return (
+                f"انرژی {card['name']} در حالت معکوسه؛ "
+                f"یعنی {meaning} ممکنه فعلاً با تردید، "
+                "تأخیر یا پیچیدگی همراه شده باشه."
+            )
+
+        return f"کارت {card['name']} نشون‌دهنده‌ی {meaning} است."
+
+    lines = []
+
+    if count == 3:
+        past, present, future = cards
+
+        lines.append(
+            f"ببین، ریشه‌ی این موضوع به کارت {past['name']} "
+            f"برمی‌گرده. {describe(past)} "
+            "این کارت نشون می‌ده چه چیزی از گذشته روی شرایط "
+            "الان تأثیر گذاشته."
+        )
+
+        lines.append(
+            f"اما چیزی که الان بیشتر اهمیت داره، "
+            f"کارت {present['name']} هست. {describe(present)} "
+            "یعنی وضعیت فعلی موضوع تحت تأثیر همین انرژی قرار داره."
+        )
+
+        lines.append(
+            f"برای ادامه‌ی مسیر، کارت {future['name']} اومده. "
+            f"{describe(future)} "
+            "این کارت جهت احتمالی اتفاقات رو نشون می‌ده؛ "
+            "البته نه یک آینده‌ی تغییرناپذیر."
+        )
+
+        lines.append(
+            "وقتی این سه کارت رو کنار هم می‌ذاریم، "
+            "می‌بینیم گذشته چطور به وضعیت امروز رسیده "
+            "و این وضعیت چه مسیری ممکنه در ادامه پیدا کنه."
+        )
+
+    else:
+        current, root, obstacle, path, outcome = cards
+
+        lines.append(
+            f"اول از همه کارت {current['name']} وضعیت فعلی رو نشون می‌ده. "
+            f"{describe(current)}"
+        )
+
+        lines.append(
+            f"در ریشه‌ی ماجرا کارت {root['name']} قرار گرفته. "
+            f"{describe(root)} "
+            "این کارت به چیزی اشاره می‌کنه که شاید از اول "
+            "روی این موضوع تأثیر گذاشته باشه."
+        )
+
+        lines.append(
+            f"اما مانع اصلی کارت {obstacle['name']} هست. "
+            f"{describe(obstacle)} "
+            "این همون بخشی از ماجراست که ممکنه جلوی پیشرفت "
+            "یا روشن شدن شرایط رو بگیره."
+        )
+
+        lines.append(
+            f"برای مسیر پیش رو کارت {path['name']} ظاهر شده. "
+            f"{describe(path)} "
+            "این کارت به مسیری اشاره می‌کنه که می‌تونه "
+            "به روشن‌تر شدن وضعیت کمک کنه."
+        )
+
+        lines.append(
+            f"و در نهایت کارت {outcome['name']} در جایگاه نتیجه قرار گرفته. "
+            f"{describe(outcome)} "
+            "این کارت محتمل‌ترین جهت نمادین این چیدمان رو نشون می‌ده."
+        )
+
+    reversed_count = sum(card["reversed"] for card in cards)
+
+    if reversed_count == 0:
+        lines.append(
+            "نکته‌ی مهم اینه که هیچ‌کدوم از کارت‌ها معکوس نیستن؛ "
+            "پس در این چیدمان انرژی کارت‌ها بیشتر به شکل مستقیم "
+            "و آشکار تفسیر می‌شه."
+        )
+
+    elif reversed_count >= count // 2 + 1:
+        lines.append(
+            "چیزی که در کل چیدمان جلب توجه می‌کنه، "
+            "تعداد زیاد کارت‌های معکوسه. این ترکیب بیشتر از "
+            "تردید، تأخیر یا مسائلی حرف می‌زنه که هنوز حل نشده‌ان."
+        )
+
+    lines.append(
+        f"در مجموع، با توجه به نیت «{intent}»، "
+        "پیام اصلی این چیدمان اینه که باید ارتباط بین گذشته، "
+        "شرایط فعلی و انتخاب‌های پیش رو رو با هم دید. "
+        "این برداشت نمادینه و تصمیم نهایی به واقعیت‌ها و رفتار آدم‌ها بستگی داره."
+    )
+
+    return "\n\n".join(lines)
+
+
+# ---------------- TAROT READING ----------------
+
 async def tarot_reading(update, context):
     count = context.user_data["tarot_count"]
     intent = context.user_data["tarot_intent"]
@@ -432,11 +543,21 @@ async def tarot_reading(update, context):
         else POSITIONS_5
     )
 
+    cards = []
+
     output = "🪽 فال تاروت تو\n\n"
     output += f"نیت: {intent}\n\n"
 
     for i, (name, meaning) in enumerate(selected):
         reversed_card = rng.choice([True, False])
+
+        card = {
+            "name": name,
+            "meaning": meaning,
+            "reversed": reversed_card
+        }
+
+        cards.append(card)
 
         output += f"{i + 1}. {positions[i]}\n"
         output += f"کارت: {name}\n"
@@ -444,20 +565,18 @@ async def tarot_reading(update, context):
         if reversed_card:
             output += "حالت: معکوس\n"
             output += (
-                "تعبیر: انرژی این کارت ممکنه با تأخیر، "
-                "تردید یا مانع همراه باشه.\n"
+                "تعبیر: این کارت در حالت معکوس قرار گرفته.\n"
             )
-            output += f"مفهوم اصلی: {meaning}\n\n"
-
         else:
             output += "حالت: مستقیم\n"
-            output += f"تعبیر: {meaning}\n\n"
 
-    output += (
-        "جمع‌بندی:\n"
-        "این چیدمان یک برداشت نمادین از نیتته، "
-        "نه پیش‌بینی قطعی آینده."
-    )
+        output += f"مفهوم کارت: {meaning}\n\n"
+
+    summary = make_tarot_summary(cards, count, intent)
+
+    output += "━━━━━━━━━━━━━━\n"
+    output += "💙 جمع‌بندی و تفسیر نهایی\n\n"
+    output += summary
 
     await update.message.reply_text(
         output,
