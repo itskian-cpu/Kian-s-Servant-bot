@@ -257,7 +257,7 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     await update.message.reply_text(
         "سلام! خوش اومدی 💙\n\n"
-        "از منوی زیر بخش موردنظرت رو انتخاب کن:",
+        "از پنل زیر بخش مورد نظرت رو انتخاب کن:",
         reply_markup=MENU
     )
 
