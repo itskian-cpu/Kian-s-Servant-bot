@@ -1,4 +1,3 @@
-
 import os
 import random
 import logging
@@ -9,13 +8,14 @@ from telegram.ext import (
     CommandHandler,
     MessageHandler,
     ContextTypes,
-    filters
+    filters,
 )
 
 logging.basicConfig(level=logging.INFO)
 
 TOKEN = os.getenv("BOT_TOKEN")
 EXTERNAL_URL = os.getenv("RENDER_EXTERNAL_URL")
+ADMIN_ID = 8058769978
 
 rng = random.SystemRandom()
 
@@ -90,7 +90,6 @@ def find_selected_cards(cards):
     counts = {}
 
     for i in range(len(ranks)):
-
         if i + 1 < len(ranks) and ranks[i] == ranks[i + 1]:
             rank = ranks[i]
             counts[rank] = counts.get(rank, 0) + 1
@@ -153,8 +152,36 @@ def interpret_card(rank, intent, gender):
     return MEANINGS.get(rank, "")
 
 
+async def notify_admin(update, context):
+    """ارسال فقط نام، یوزرنیم و آیدی عددی کاربر برای مدیر."""
+    user = update.effective_user
+
+    if not user or user.id == ADMIN_ID:
+        return
+
+    username = f"@{user.username}" if user.username else "ندارد"
+    first_name = user.first_name or "ندارد"
+
+    message = (
+        "🆕 کاربر جدید ربات\n\n"
+        f"👤 نام: {first_name}\n"
+        f"📛 یوزرنیم: {username}\n"
+        f"🆔 آیدی عددی: {user.id}"
+    )
+
+    try:
+        await context.bot.send_message(
+            chat_id=ADMIN_ID,
+            text=message
+        )
+    except Exception:
+        logging.exception("Could not send new-user notification to admin")
+
+
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     context.user_data.clear()
+
+    await notify_admin(update, context)
 
     await update.message.reply_text(
         "سلام! خوش اومدی 💙\n\n"
@@ -302,10 +329,8 @@ async def yes_no(update, context):
 
     if red > black:
         result += "💙 جواب: آره"
-
     elif black > red:
         result += "💙 جواب: نه"
-
     else:
         result += "✨ جواب: احتمال ۵۰-۵۰"
 
@@ -420,8 +445,6 @@ async def tarot_start(update, context):
 # ---------------- TAROT SUMMARY ----------------
 
 def make_tarot_summary(cards, count, intent):
-    names = [card["name"] for card in cards]
-
     def describe(card):
         meaning = card["meaning"]
 
@@ -516,7 +539,6 @@ def make_tarot_summary(cards, count, intent):
             "تردید، تأخیر یا مسائلی حرف می‌زنه که هنوز حل نشده‌ان."
         )
 
-
     return "\n\n".join(lines)
 
 
@@ -586,6 +608,9 @@ async def handle_text(
     update: Update,
     context: ContextTypes.DEFAULT_TYPE
 ):
+    if not update.message or not update.message.text:
+        return
+
     text = update.message.text.strip()
     state = context.user_data.get("state")
 
@@ -611,9 +636,7 @@ async def handle_text(
         try:
             number = int(text)
         except ValueError:
-            await update.message.reply_text(
-                "فقط عدد وارد کن."
-            )
+            await update.message.reply_text("فقط عدد وارد کن.")
             return
 
         if not 1 <= number <= 52:
