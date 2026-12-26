@@ -22,6 +22,7 @@ RANKS = [
     "8", "9", "10", "J", "Q", "K"
 ]
 
+
 def create_deck():
     deck = [
         f"{rank}{suit}"
@@ -35,22 +36,18 @@ def create_deck():
 def shuffle_into_piles(deck, number):
     piles = [[] for _ in range(number)]
 
-    for index, card in enumerate(deck):
-        piles[index % number].append(card)
+    for card_index, card in enumerate(deck):
+        pile_index = card_index % number
+        piles[pile_index].append(card)
 
-    result = []
-
-    for pile in piles:
-        result.extend(pile)
-
-    return result
+    return piles
 
 
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     context.user_data["waiting"] = True
 
     await update.message.reply_text(
-        "👤 : تعداد حروف اسم؟"
+        "🃏 تعداد دسته‌ها را وارد کن:"
     )
 
 
@@ -63,32 +60,24 @@ async def handle_number(update: Update, context: ContextTypes.DEFAULT_TYPE):
     try:
         number = int(text)
     except ValueError:
-        await update.message.reply_text(
-            "لطفاً فقط عدد وارد کن."
-        )
+        await update.message.reply_text("لطفاً فقط عدد وارد کن.")
         return
 
-    if number < 1:
+    if number < 1 or number > 52:
         await update.message.reply_text(
-            "عدد باید بزرگ‌تر از صفر باشد."
-        )
-        return
-
-    if number > 10000:
-        await update.message.reply_text(
-            "عدد بیش از حد بزرگ است."
+            "تعداد دسته‌ها باید بین ۱ تا ۵۲ باشد."
         )
         return
 
     context.user_data["waiting"] = False
 
     deck = create_deck()
-    result = shuffle_into_piles(deck, number)
+    piles = shuffle_into_piles(deck, number)
 
-    output = "🃏 نتیجه نهایی:\n\n"
+    output = "🃏 دسته‌های نهایی:\n\n"
 
-    for index, card in enumerate(result, start=1):
-        output += f"{index}. {card}\n"
+    for index, pile in enumerate(piles, start=1):
+        output += f"دسته {index}: {' | '.join(pile)}\n"
 
     await update.message.reply_text(output)
 
