@@ -15,6 +15,7 @@ from telegram.ext import (
 logging.basicConfig(level=logging.INFO)
 
 TOKEN = os.getenv("BOT_TOKEN")
+EXTERNAL_URL = os.getenv("RENDER_EXTERNAL_URL")
 
 SUITS = ["♠", "♥", "♦", "♣"]
 RANKS = [
@@ -45,7 +46,6 @@ def shuffle_into_piles(deck, number):
 
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     context.user_data["waiting"] = True
-
     await update.message.reply_text(
         "🃏 تعداد دسته‌ها را وارد کن:"
     )
@@ -86,6 +86,9 @@ def main():
     if not TOKEN:
         raise RuntimeError("BOT_TOKEN is not set!")
 
+    if not EXTERNAL_URL:
+        raise RuntimeError("RENDER_EXTERNAL_URL is not set!")
+
     app = Application.builder().token(TOKEN).build()
 
     app.add_handler(CommandHandler("start", start))
@@ -93,8 +96,14 @@ def main():
         MessageHandler(filters.TEXT & ~filters.COMMAND, handle_number)
     )
 
-    print("Bot is running...")
-    app.run_polling()
+    print("Bot is starting with webhook...")
+
+    app.run_webhook(
+        listen="0.0.0.0",
+        port=int(os.environ.get("PORT", 10000)),
+        url_path=TOKEN,
+        webhook_url=f"{EXTERNAL_URL.rstrip('/')}/{TOKEN}"
+    )
 
 
 if __name__ == "__main__":
