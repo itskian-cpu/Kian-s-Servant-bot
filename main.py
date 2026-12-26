@@ -389,9 +389,9 @@ async def yes_no(update, context):
     result += "\n\n"
 
     if red > black:
-        result += "💙 جواب: آره"
+        result += "💙🪽 جواب: آره"
     elif black > red:
-        result += "💙 جواب: نه"
+        result += "💙🪽 جواب: نه"
     else:
         result += "✨ جواب: احتمال ۵۰-۵۰"
 
