@@ -686,7 +686,7 @@ async def handle_text(
         context.user_data["state"] = "tarot_intent"
 
         await update.message.reply_text(
-            "حالا نیتت رو بگو 🫂\n\n"
+            "حالا نیتت رو بگو \n\n"
             "مثلاً:\n"
             "احساسی\n"
             "آینده\n"
