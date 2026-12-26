@@ -26,8 +26,8 @@ RANKS = [
 
 MENU = ReplyKeyboardMarkup(
     [
-        ["🃏 پاسور معمولی", "🫐 Yes or No"],
-        ["🪽 تاروت"]
+        ["👤 پاسور معمولی", "👤 Yes or No"],
+        ["👤 تاروت"]
     ],
     resize_keyboard=True
 )
@@ -154,7 +154,7 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     context.user_data.clear()
 
     await update.message.reply_text(
-        "سلام! خوش اومدی 🫐\n\n"
+        "سلام! خوش اومدی 💙\n\n"
         "از منوی زیر بخش موردنظرت رو انتخاب کن:",
         reply_markup=MENU
     )
@@ -176,7 +176,7 @@ async def ordinary_start(update, context):
     context.user_data["state"] = "number"
 
     await update.message.reply_text(
-        "🃏 تعداد دسته‌ها رو وارد کن (۱ تا ۵۲):"
+        "🪽 تعداد دسته‌ها رو وارد کن :"
     )
 
 
@@ -259,7 +259,6 @@ async def ordinary_interpret(update, context, gender):
 
             result += "\n\n"
 
-    result += "این فال قطعیت نداره."
 
     await update.message.reply_text(
         result,
