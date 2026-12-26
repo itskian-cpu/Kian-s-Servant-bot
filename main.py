@@ -1087,7 +1087,7 @@ def make_tarot_summary(cards, count, intent):
 
     # نتیجه مستقیم
     lines.append("━━━━━━━━━━━━━━")
-    lines.append("🔮 حرف آخر:")
+    lines.append("🫴🏻 حرف آخر:")
 
     lines.append(
         get_relationship_verdict(cards, category)
