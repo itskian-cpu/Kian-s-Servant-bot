@@ -19,8 +19,10 @@ EXTERNAL_URL = os.getenv("RENDER_EXTERNAL_URL")
 rng = random.SystemRandom()
 
 SUITS = ["♠", "♥", "♦", "♣"]
-RANKS = ["A", "2", "3", "4", "5", "6", "7",
-         "8", "9", "10", "J", "Q", "K"]
+RANKS = [
+    "A", "2", "3", "4", "5", "6", "7",
+    "8", "9", "10", "J", "Q", "K"
+]
 
 MENU = ReplyKeyboardMarkup(
     [
@@ -29,22 +31,6 @@ MENU = ReplyKeyboardMarkup(
     ],
     resize_keyboard=True
 )
-
-YES = {
-    "A": "آس",
-    "2": "۲",
-    "3": "۳",
-    "4": "۴",
-    "5": "۵",
-    "6": "۶",
-    "7": "۷",
-    "8": "۸",
-    "9": "۹",
-    "10": "۱۰",
-    "J": "سرباز",
-    "Q": "بی‌بی",
-    "K": "شاه"
-}
 
 MEANINGS = {
     "A": "علاقه و دوست داشتن",
@@ -70,7 +56,11 @@ INTENT_TYPES = {
 
 
 def create_deck():
-    deck = [f"{rank}{suit}" for suit in SUITS for rank in RANKS]
+    deck = [
+        f"{rank}{suit}"
+        for suit in SUITS
+        for rank in RANKS
+    ]
     rng.shuffle(deck)
     return deck
 
@@ -84,23 +74,32 @@ def shuffle_into_piles(deck, number):
     return piles
 
 
+# فقط رتبه‌های تکراری را پیدا می‌کند.
+# دو کارت مشابه کنار هم = یک تکرار
+# دو کارت مشابه با یک کارت فاصله = یک تکرار
+# کارت وسط هرگز وارد نتیجه نمی‌شود.
+# خال کارت‌ها در بررسی اهمیتی ندارد.
+
 def find_selected_cards(cards):
     ranks = [card[:-1] for card in cards]
-    indexes = set()
+    counts = {}
 
     for i in range(len(ranks)):
+
+        # دو کارت مشابه پشت سر هم
         if i + 1 < len(ranks) and ranks[i] == ranks[i + 1]:
-            indexes.update([i, i + 1])
+            rank = ranks[i]
+            counts[rank] = counts.get(rank, 0) + 1
 
-        if i + 2 < len(ranks) and ranks[i] == ranks[i + 2]:
-            indexes.update([i, i + 1, i + 2])
+        # دو کارت مشابه با یک کارت فاصله
+        elif i + 2 < len(ranks) and ranks[i] == ranks[i + 2]:
+            rank = ranks[i]
+            counts[rank] = counts.get(rank, 0) + 1
 
-    return [cards[i] for i in sorted(indexes)]
+    return counts
 
 
 def interpret_card(rank, intent, gender):
-    meaning = MEANINGS[rank]
-
     if rank == "A":
         if any(x in intent for x in INTENT_TYPES["کات"]):
             return "هنوز نشونه‌ای از علاقه و احساس باقی مونده."
@@ -108,8 +107,17 @@ def interpret_card(rank, intent, gender):
             return "بهت علاقه داره و احتمالاً نسبت بهت بی‌تفاوت نیست."
         return "این کارت از علاقه و احساس عاطفی خبر می‌ده."
 
+    if rank == "2":
+        return "هنوز مطمئن نیست و بین دو حالت مردده."
+
     if rank == "3":
         return "انگار موضوع رابطه براش جدی‌تر از یه سرگرمی ساده‌ست."
+
+    if rank == "4":
+        return "یه مانع یا مسئله حل‌نشده بینتونه."
+
+    if rank == "5":
+        return "دلخوری یا ناراحتی روی این ارتباط سایه انداخته."
 
     if rank == "6":
         return "احتمال پیام، تماس یا دوباره باز شدن راه ارتباط دیده می‌شه."
@@ -126,15 +134,6 @@ def interpret_card(rank, intent, gender):
     if rank == "10":
         return "بین شما فاصله یا سردی دیده می‌شه."
 
-    if rank == "2":
-        return "هنوز مطمئن نیست و بین دو حالت مردده."
-
-    if rank == "4":
-        return "یه مانع یا مسئله حل‌نشده بینتونه."
-
-    if rank == "5":
-        return "دلخوری یا ناراحتی روی این ارتباط سایه انداخته."
-
     if rank == "K":
         return "می‌دونه چقدر بهش علاقه داری."
 
@@ -148,7 +147,7 @@ def interpret_card(rank, intent, gender):
             return "ممکنه پای رقیب یا شخص دیگه‌ای وسط باشه."
         return "می‌تونه نشونه حس مالکیت و حساسیت عاطفی باشه."
 
-    return meaning
+    return MEANINGS.get(rank, "")
 
 
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -163,13 +162,17 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 async def cancel(update, context):
     context.user_data.clear()
+
     await update.message.reply_text(
-        "عملیات لغو شد. از منو انتخاب کن.",
+        "عملیات لغو شد.",
         reply_markup=MENU
     )
 
 
+# ---------------- PASSOR ----------------
+
 async def ordinary_start(update, context):
+    context.user_data.clear()
     context.user_data["state"] = "number"
 
     await update.message.reply_text(
@@ -186,21 +189,30 @@ async def ordinary_result(update, context, number):
     for i, pile in enumerate(piles, 1):
         output += f"دسته {i}: {' | '.join(pile)}\n"
 
-    # ترتیب بررسی: دسته اول تا دسته آخر
-    all_cards = [card for pile in piles for card in pile]
+    # ترتیب بررسی از دسته اول تا دسته آخر
+    all_cards = [
+        card
+        for pile in piles
+        for card in pile
+    ]
 
-    # فقط حروف و اعداد کارت‌ها
-    all_ranks = [card[:-1] for card in all_cards]
+    all_ranks = [
+        card[:-1]
+        for card in all_cards
+    ]
 
     output += "\nترتیب کامل کارت‌ها:\n"
     output += "-".join(all_ranks)
 
     selected = find_selected_cards(all_cards)
 
-    output += "\n\nکارت‌های جداشده:\n"
+    output += "\n\nکارت‌های تکراری:\n"
 
     if selected:
-        output += " | ".join(selected)
+        output += " | ".join(
+            f"{rank} (تعداد تکرار: {count})"
+            for rank, count in selected.items()
+        )
     else:
         output += "هیچ جفت یا الگوی مشابهی پیدا نشد."
 
@@ -226,55 +238,85 @@ async def ask_gender(update, context):
 
 
 async def ordinary_interpret(update, context, gender):
-    selected = context.user_data.get("selected_cards", [])
+    selected = context.user_data.get("selected_cards", {})
     intent = context.user_data.get("intent", "")
 
     if not selected:
-        result = "هیچ کارت مشخصی برای تفسیر جدا نشده."
+        result = "هیچ کارت تکراری برای تفسیر پیدا نشد."
     else:
         result = "✨ تفسیر نهایی کارت‌ها:\n\n"
 
-        for card in selected:
-            rank = card[:-1]
-            result += f"{card} : {interpret_card(rank, intent, gender)}\n"
+        for rank, count in selected.items():
 
-    result += (
-        "\nاین تعبیر بر اساس نیت انتخابی و معنی کارت‌هاست؛ "
-        "فال قطعیت نداره."
+            result += f"{rank}: "
+            result += interpret_card(rank, intent, gender)
+
+            if count > 1:
+                result += (
+                    f"\nاین نشونه {count} بار تکرار شده؛ "
+                    "پس تأکیدش در این فال پررنگ‌تره."
+                )
+
+            result += "\n\n"
+
+    result += "این فال قطعیت نداره."
+
+    await update.message.reply_text(
+        result,
+        reply_markup=MENU
     )
 
-    await update.message.reply_text(result, reply_markup=MENU)
     context.user_data.clear()
 
 
+# ---------------- YES OR NO ----------------
+
 async def yes_no(update, context):
+    context.user_data.clear()
+
     deck = create_deck()
 
-    # چهار بار بر زدن
+    # بر زدن چندمرحله‌ای
     for _ in range(3):
         rng.shuffle(deck)
 
-    # تقسیم به شش قسمت و انتخاب یک کارت از هر قسمت
-    sections = [deck[i * 9:(i + 1) * 9] for i in range(6)]
-    selected = [rng.choice(section) for section in sections]
+    # تقسیم به شش قسمت
+    sections = [
+        deck[i * 9:(i + 1) * 9]
+        for i in range(6)
+    ]
 
-    red = sum(card[-1] in ["♥", "♦"] for card in selected)
+    # انتخاب یک کارت از هر قسمت
+    selected = [
+        rng.choice(section)
+        for section in sections
+    ]
+
+    red = sum(
+        card[-1] in ["♥", "♦"]
+        for card in selected
+    )
+
     black = 6 - red
 
     result = "🫐 فال Yes or No\n\n"
     result += "کارت‌های انتخاب‌شده:\n"
     result += " | ".join(selected)
-
     result += "\n\n"
 
     if red > black:
-        result += "❤️ جواب: آره"
+        result += "💙 جواب: آره"
+
     elif black > red:
-        result += "🖤 جواب: نه"
+        result += "💙 جواب: نه"
+
     else:
         result += "✨ جواب: احتمال ۵۰-۵۰"
 
-    await update.message.reply_text(result, reply_markup=MENU)
+    await update.message.reply_text(
+        result,
+        reply_markup=MENU
+    )
 
 
 # ---------------- TAROT ----------------
@@ -331,7 +373,11 @@ RANK_MEANINGS = {
 TAROT_RANKS = list(RANK_MEANINGS.keys())
 TAROT_SUITS = list(SUIT_MEANINGS.keys())
 
-POSITIONS_3 = ["گذشته", "حال", "آینده"]
+POSITIONS_3 = [
+    "گذشته",
+    "حال",
+    "آینده"
+]
 
 POSITIONS_5 = [
     "وضعیت فعلی",
@@ -351,16 +397,19 @@ def create_tarot_deck():
     for suit in TAROT_SUITS:
         for rank in TAROT_RANKS:
             name = f"{rank} {suit}"
+
             meaning = (
                 f"{SUIT_MEANINGS[suit]}؛ "
                 f"{RANK_MEANINGS[rank]}."
             )
+
             deck.append((name, meaning))
 
     return deck
 
 
 async def tarot_start(update, context):
+    context.user_data.clear()
     context.user_data["state"] = "tarot_spread"
 
     await update.message.reply_text(
@@ -379,12 +428,17 @@ async def tarot_reading(update, context):
 
     selected = rng.sample(deck, count)
 
-    positions = POSITIONS_3 if count == 3 else POSITIONS_5
+    positions = (
+        POSITIONS_3
+        if count == 3
+        else POSITIONS_5
+    )
 
     output = "🪽 فال تاروت تو\n\n"
     output += f"نیت: {intent}\n\n"
 
     for i, (name, meaning) in enumerate(selected):
+
         reversed_card = rng.choice([True, False])
 
         output += f"{i + 1}. {positions[i]}\n"
@@ -393,26 +447,35 @@ async def tarot_reading(update, context):
         if reversed_card:
             output += "حالت: معکوس\n"
             output += (
-                f"تعبیر: انرژی این کارت ممکنه با تأخیر، "
-                f"تردید یا مانع همراه باشه. مفهوم اصلی: {meaning}\n\n"
+                "تعبیر: انرژی این کارت ممکنه با تأخیر، "
+                "تردید یا مانع همراه باشه.\n"
             )
+            output += f"مفهوم اصلی: {meaning}\n\n"
+
         else:
-            output += f"حالت: مستقیم\n"
+            output += "حالت: مستقیم\n"
             output += f"تعبیر: {meaning}\n\n"
 
     output += (
         "جمع‌بندی:\n"
-        "این چیدمان رو می‌شه به‌عنوان یک برداشت نمادین "
-        "از نیتت در نظر گرفت، نه پیش‌بینی قطعی آینده."
+        "این چیدمان یک برداشت نمادین از نیتته، "
+        "نه پیش‌بینی قطعی آینده."
     )
 
-    await update.message.reply_text(output, reply_markup=MENU)
+    await update.message.reply_text(
+        output,
+        reply_markup=MENU
+    )
+
     context.user_data.clear()
 
 
 # ---------------- MESSAGE HANDLER ----------------
 
-async def handle_text(update: Update, context: ContextTypes.DEFAULT_TYPE):
+async def handle_text(
+    update: Update,
+    context: ContextTypes.DEFAULT_TYPE
+):
     text = update.message.text.strip()
     state = context.user_data.get("state")
 
@@ -421,12 +484,10 @@ async def handle_text(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return
 
     if text == "🫐 Yes or No":
-        context.user_data.clear()
         await yes_no(update, context)
         return
 
     if text == "🪽 تاروت":
-        context.user_data.clear()
         await tarot_start(update, context)
         return
 
@@ -435,10 +496,14 @@ async def handle_text(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return
 
     if state == "number":
+
         try:
             number = int(text)
+
         except ValueError:
-            await update.message.reply_text("فقط عدد وارد کن.")
+            await update.message.reply_text(
+                "فقط عدد وارد کن."
+            )
             return
 
         if not 1 <= number <= 52:
@@ -447,7 +512,11 @@ async def handle_text(update: Update, context: ContextTypes.DEFAULT_TYPE):
             )
             return
 
-        await ordinary_result(update, context, number)
+        await ordinary_result(
+            update,
+            context,
+            number
+        )
         return
 
     if state == "intent":
@@ -456,20 +525,28 @@ async def handle_text(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return
 
     if state == "gender":
+
         if "پسر" in text:
             gender = "پسر"
+
         elif "دختر" in text:
             gender = "دختر"
+
         else:
             await update.message.reply_text(
                 "فقط بنویس دختر یا پسر."
             )
             return
 
-        await ordinary_interpret(update, context, gender)
+        await ordinary_interpret(
+            update,
+            context,
+            gender
+        )
         return
 
     if state == "tarot_spread":
+
         if text not in ["3", "۵", "۳", "5"]:
             await update.message.reply_text(
                 "فقط عدد ۳ یا ۵ رو بفرست."
@@ -479,6 +556,7 @@ async def handle_text(update: Update, context: ContextTypes.DEFAULT_TYPE):
         context.user_data["tarot_count"] = (
             3 if text in ["3", "۳"] else 5
         )
+
         context.user_data["state"] = "tarot_intent"
 
         await update.message.reply_text(
@@ -515,8 +593,13 @@ def main():
 
     app = Application.builder().token(TOKEN).build()
 
-    app.add_handler(CommandHandler("start", start))
-    app.add_handler(CommandHandler("cancel", cancel))
+    app.add_handler(
+        CommandHandler("start", start)
+    )
+
+    app.add_handler(
+        CommandHandler("cancel", cancel)
+    )
 
     app.add_handler(
         MessageHandler(
