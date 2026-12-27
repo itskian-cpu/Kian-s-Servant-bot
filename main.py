@@ -173,7 +173,7 @@ def find_selected_cards(cards):
 def interpret_card(rank, intent, gender):
     if rank == "A":
         if any(x in intent for x in INTENT_TYPES["کات"]):
-            return "هنوز یه ردی از علاقه و احساس باقی مونده؛ این ارتباط کاملاً بی‌اثر نبوده."
+            return "💙هنوز یه ردی از علاقه و احساس باقی مونده؛ این ارتباط کاملاً بی‌اثر نبوده."
 
         if any(x in intent for x in INTENT_TYPES["کراش"]):
             return "این شخص نسبت بهت بی‌تفاوت نیست و احتمالاً یه کشش یا علاقه‌ای وجود داره."
