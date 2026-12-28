@@ -1131,7 +1131,7 @@ async def tarot_reading(update, context):
     output.append(f"نیت: {intent}")
     output.append("━━━━━━━━━━━━━━")
 
-    output.append("🃏 تفسیر کارت‌ها:")
+    output.append(" تفسیر کارت‌ها:")
 
     for i, card in enumerate(selected):
         reversed_card = rng.choice([True, False])
