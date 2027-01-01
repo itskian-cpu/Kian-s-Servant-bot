@@ -276,7 +276,7 @@ async def ordinary_start(update, context):
     context.user_data["state"] = "number"
 
     await update.message.reply_text(
-        "🪽 تعداد حروف اسمی شخص رو وارد کن:"
+        " تعداد حروف اسمی شخص رو وارد کن:"
     )
 
 
